@@ -25,17 +25,44 @@ function getSnapshotPath(setupHash: string): string {
   );
 }
 
-async function cleanSnapshots(): Promise<void> {
+const MAX_SNAPSHOTS = 4;
+const STALE_TMP_MS = 60 * 60 * 1000;
+
+async function pruneSnapshots(keep: string): Promise<void> {
   const dir = getSnapshotDir();
+  const snapshots: Array<{ path: string; mtime: number }> = [];
   for await (const entry of Deno.readDir(dir)) {
-    if (
-      entry.name.startsWith('parselbox-') && entry.name.endsWith('.snapshot')
-    ) {
-      try {
-        await Deno.remove(join(dir, entry.name));
-      } catch {}
-    }
+    if (!entry.name.startsWith('parselbox-')) continue;
+    const path = join(dir, entry.name);
+    try {
+      const mtime = (await Deno.stat(path)).mtime?.getTime() ?? 0;
+      if (entry.name.endsWith('.snapshot') && path !== keep) {
+        snapshots.push({ path, mtime });
+      } else if (
+        entry.name.endsWith('.tmp') && Date.now() - mtime > STALE_TMP_MS
+      ) {
+        await Deno.remove(path);
+      }
+    } catch {}
   }
+  snapshots.sort((a, b) => b.mtime - a.mtime);
+  for (const { path } of snapshots.slice(MAX_SNAPSHOTS - 1)) {
+    try {
+      await Deno.remove(path);
+    } catch {}
+  }
+}
+
+async function saveSnapshot(path: string, snapshot: Uint8Array) {
+  const tmpPath = `${path}.${Deno.pid}.tmp`;
+  try {
+    await Deno.writeFile(tmpPath, snapshot);
+    await Deno.rename(tmpPath, path);
+  } catch (e) {
+    await Deno.remove(tmpPath).catch(() => {});
+    throw e;
+  }
+  await pruneSnapshots(path);
 }
 
 let crashReject: ((e: Error) => void) | null = null;
@@ -78,6 +105,8 @@ export async function setupPyodide(
   let snapshot: Uint8Array | undefined;
   try {
     snapshot = await Deno.readFile(snapshotPath);
+    const now = new Date();
+    await Deno.utime(snapshotPath, now, now).catch(() => {});
   } catch {}
 
   const maxPages = Math.ceil(((config.memory ?? 2048) * 1024 * 1024) / 65536);
@@ -101,9 +130,8 @@ export async function setupPyodide(
   if (!snapshot) {
     await pyodide.runPythonAsync(BOOTSTRAP);
     try {
-      await cleanSnapshots();
       snapshot = pyodide.makeMemorySnapshot();
-      await Deno.writeFile(snapshotPath, snapshot);
+      await saveSnapshot(snapshotPath, snapshot);
     } catch (e) {
       logger.warn('deno', `Snapshot not saved, every boot will be cold: ${e}`);
     }

@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import os
 from pathlib import Path
 from textwrap import dedent
 
@@ -220,13 +221,18 @@ class TestCrashRecovery:
             assert result.output == 2
 
 
+def _clear_current_snapshot() -> str:
+    bootstrap = (DENO_SANDBOX_DIR / "bootstrap.py").read_bytes()
+    setup_hash = hashlib.sha256(bootstrap).hexdigest()[:16]
+    pattern = f"parselbox-*-{setup_hash}.snapshot"
+    for f in Path(DENO_CACHE_DIR).glob(pattern):
+        f.unlink()
+    return pattern
+
+
 class TestStartupSnapshot:
     async def test_memory_snapshot_is_saved_and_restored(self):
-        bootstrap = (DENO_SANDBOX_DIR / "bootstrap.py").read_bytes()
-        setup_hash = hashlib.sha256(bootstrap).hexdigest()[:16]
-        pattern = f"parselbox-*-{setup_hash}.snapshot"
-        for f in Path(DENO_CACHE_DIR).glob(pattern):
-            f.unlink()
+        pattern = _clear_current_snapshot()
 
         async with Parselbox() as sandbox:
             await sandbox.execute_code("1")
@@ -235,6 +241,35 @@ class TestStartupSnapshot:
         async with Parselbox() as sandbox:
             result = await sandbox.execute_code("x = 41; x + 1")
             assert result.output == 42
+
+    async def test_other_versions_snapshots_survive(self):
+        other = Path(DENO_CACHE_DIR) / "parselbox-0.0.0-0000000000000000.snapshot"
+        other.write_bytes(b"other version")
+        pattern = _clear_current_snapshot()
+        try:
+            async with Parselbox() as sandbox:
+                await sandbox.execute_code("1")
+            assert list(Path(DENO_CACHE_DIR).glob(pattern))
+            assert other.exists()
+        finally:
+            other.unlink(missing_ok=True)
+
+    async def test_least_recently_used_snapshots_are_pruned(self):
+        cache = Path(DENO_CACHE_DIR)
+        stale = [cache / f"parselbox-0.0.0-{i:016x}.snapshot" for i in range(1, 7)]
+        for f in stale:
+            f.write_bytes(b"stale")
+            os.utime(f, (1, 1))
+        pattern = _clear_current_snapshot()
+        try:
+            async with Parselbox() as sandbox:
+                await sandbox.execute_code("1")
+            assert list(cache.glob(pattern))
+            assert len(list(cache.glob("parselbox-*.snapshot"))) <= 4
+            assert not list(cache.glob("parselbox-*.tmp"))
+        finally:
+            for f in stale:
+                f.unlink(missing_ok=True)
 
 
 class TestBashBuiltin:
