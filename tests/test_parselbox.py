@@ -1,6 +1,8 @@
 import asyncio
 import hashlib
 import os
+import signal
+import sys
 from pathlib import Path
 from textwrap import dedent
 
@@ -219,6 +221,52 @@ class TestCrashRecovery:
             result = await sandbox.execute_code("1 + 1")
             assert result.is_success
             assert result.output == 2
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX liveness check")
+    async def test_sandbox_exits_when_host_dies(self):
+        host = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-c",
+            HOST_SCRIPT,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        deno_pid = int(await asyncio.wait_for(host.stdout.readline(), 60))
+        host.kill()
+        await host.wait()
+
+        for _ in range(50):
+            if not _alive(deno_pid):
+                break
+            await asyncio.sleep(0.1)
+        else:
+            os.kill(deno_pid, signal.SIGKILL)
+            pytest.fail("sandbox process outlived its host")
+
+
+HOST_SCRIPT = """
+import asyncio
+from parselbox import Parselbox
+
+async def main():
+    sbx = Parselbox()
+    await sbx.connect()
+    print(sbx._proc.pid, flush=True)
+    await asyncio.sleep(120)
+
+asyncio.run(main())
+"""
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
+    except OSError:
+        return True
 
 
 def _clear_current_snapshot() -> str:

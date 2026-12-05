@@ -20,6 +20,7 @@ async function main() {
   });
 
   await rpc.listen();
+  Deno.exit(0);
 }
 
 main().catch((err) => {
