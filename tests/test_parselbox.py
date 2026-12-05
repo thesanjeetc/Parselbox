@@ -1,9 +1,12 @@
 import asyncio
+import hashlib
+from pathlib import Path
 from textwrap import dedent
 
 import pytest
 
 from parselbox import Parselbox
+from parselbox.main import DENO_CACHE_DIR, DENO_SANDBOX_DIR
 
 pytestmark = pytest.mark.asyncio
 
@@ -215,6 +218,23 @@ class TestCrashRecovery:
             result = await sandbox.execute_code("1 + 1")
             assert result.is_success
             assert result.output == 2
+
+
+class TestStartupSnapshot:
+    async def test_memory_snapshot_is_saved_and_restored(self):
+        bootstrap = (DENO_SANDBOX_DIR / "bootstrap.py").read_bytes()
+        setup_hash = hashlib.sha256(bootstrap).hexdigest()[:16]
+        pattern = f"parselbox-*-{setup_hash}.snapshot"
+        for f in Path(DENO_CACHE_DIR).glob(pattern):
+            f.unlink()
+
+        async with Parselbox() as sandbox:
+            await sandbox.execute_code("1")
+        assert list(Path(DENO_CACHE_DIR).glob(pattern))
+
+        async with Parselbox() as sandbox:
+            result = await sandbox.execute_code("x = 41; x + 1")
+            assert result.output == 42
 
 
 class TestBashBuiltin:

@@ -104,7 +104,9 @@ export async function setupPyodide(
       await cleanSnapshots();
       snapshot = pyodide.makeMemorySnapshot();
       await Deno.writeFile(snapshotPath, snapshot);
-    } catch (_) {}
+    } catch (e) {
+      logger.warn('deno', `Snapshot not saved, every boot will be cold: ${e}`);
+    }
   }
   if (snapshot) (snapshot.buffer as ArrayBuffer).transfer(0);
   snapshot = undefined;

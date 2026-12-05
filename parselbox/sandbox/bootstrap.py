@@ -29,7 +29,7 @@ _isinstance = builtins.isinstance
 _NONE_TYPE = _type(None)
 _INF = builtins.float("inf")
 
-_pbx_binary_replacer = run_js("""
+_PBX_BINARY_REPLACER_JS = """
 (key, value) => {
     if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
         const b = value instanceof ArrayBuffer
@@ -43,7 +43,17 @@ _pbx_binary_replacer = run_js("""
     }
     return value;
 }
-""")
+"""
+_pbx_binary_replacer_fn = None
+
+
+def _pbx_binary_replacer():
+    # Created lazily: a JS function held at import time can't be
+    # serialized by pyodide.makeMemorySnapshot().
+    global _pbx_binary_replacer_fn
+    if _pbx_binary_replacer_fn is None:
+        _pbx_binary_replacer_fn = run_js(_PBX_BINARY_REPLACER_JS)
+    return _pbx_binary_replacer_fn
 
 
 def _pbx_bytes_hook(d):
@@ -179,7 +189,7 @@ class ParselboxJsProxy:
             return bytes(v.to_py())
         except Exception:
             return json.loads(
-                _JSON.stringify(v, _pbx_binary_replacer), object_hook=_pbx_bytes_hook
+                _JSON.stringify(v, _pbx_binary_replacer()), object_hook=_pbx_bytes_hook
             )
 
     @staticmethod
@@ -190,7 +200,7 @@ class ParselboxJsProxy:
             return ParselboxJsProxy._binary_to_bytes(result)
         try:
             return json.loads(
-                _JSON.stringify(result, _pbx_binary_replacer),
+                _JSON.stringify(result, _pbx_binary_replacer()),
                 object_hook=_pbx_bytes_hook,
             )
         except Exception:
