@@ -1,6 +1,5 @@
 FROM python:3.13-slim
 
-COPY --from=denoland/deno:bin-2.6.5 /deno /usr/local/bin/deno
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /opt/parselbox
@@ -11,7 +10,7 @@ COPY parselbox/ parselbox/
 RUN uv pip install . --system
 
 # Cache Deno deps, Pyodide snapshot, and Python packages at build time
-RUN parselbox --packages numpy,pandas --package-dir /opt/parselbox/packages < /dev/null
+RUN parselbox --warmup --packages numpy,pandas --package-dir /opt/parselbox/packages
 
 CMD ["parselbox", "--transport", "http", "--port", "8080", \
      "--package-dir", "/opt/parselbox/packages"]
