@@ -62,11 +62,14 @@ jobs:
         with:
           enable-cache: true
 
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
       - run: uv sync
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/parselbox/deno
+          key: parselbox-deno|${{ runner.os }}|${{ hashFiles('parselbox/sandbox/deno.lock', 'uv.lock') }}
+
+      - run: uv run parselbox --warmup
 
       - name: Use Git Bash for host shell bridge tests on Windows
         if: runner.os == 'Windows'
