@@ -255,3 +255,48 @@ def test_env_invalid_raises(runner, mock_sandbox):
     result = runner.invoke(cli, ["--env", "NOEQUALS"])
     assert result.exit_code != 0
     assert "KEY=VALUE" in result.output
+
+
+def test_options_from_environment(runner, mock_sandbox):
+    result = runner.invoke(
+        cli,
+        [],
+        env={
+            "PARSELBOX_TRANSPORT": "http",
+            "PARSELBOX_PORT": "8080",
+            "PARSELBOX_TIMEOUT": "7",
+            "PARSELBOX_ALLOW_RUNTIME_PACKAGES": "true",
+            "PARSELBOX_PACKAGES": "numpy,pandas",
+            "PARSELBOX_MOUNTS": "/host:/data:rw /other",
+            "PARSELBOX_ENV": "FOO=bar BAZ=qux",
+        },
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0
+    _, kwargs = mock_sandbox.call_args
+    assert kwargs["timeout"] == 7
+    assert kwargs["allow_runtime_packages"] is True
+    assert kwargs["packages"] == ["numpy", "pandas"]
+    assert [(m.target, m.mode) for m in kwargs["mounts"]] == [
+        ("/data", "rw"),
+        ("other", "ro"),
+    ]
+    assert kwargs["env"] == {"FOO": "bar", "BAZ": "qux"}
+    mock_sandbox.return_value.run_mcp.assert_awaited_with(
+        transport="http", host="0.0.0.0", port=8080, elicit=False
+    )
+
+
+def test_flags_override_environment(runner, mock_sandbox):
+    result = runner.invoke(
+        cli,
+        ["--timeout", "30", "--transport", "stdio"],
+        env={"PARSELBOX_TIMEOUT": "7", "PARSELBOX_TRANSPORT": "http"},
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0
+    _, kwargs = mock_sandbox.call_args
+    assert kwargs["timeout"] == 30
+    mock_sandbox.return_value.run_mcp.assert_awaited_with(
+        transport="stdio", host="0.0.0.0", port=9000, elicit=False
+    )

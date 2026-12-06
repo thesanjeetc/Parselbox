@@ -67,7 +67,12 @@ async def _run_server(
         await sandbox.close()
 
 
-@click.command(context_settings={"help_option_names": ["-h", "--help"]})
+@click.command(
+    context_settings={
+        "help_option_names": ["-h", "--help"],
+        "auto_envvar_prefix": "PARSELBOX",
+    }
+)
 @click.option(
     "--mcp",
     type=str,
