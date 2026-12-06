@@ -146,7 +146,10 @@ class Parselbox:
             )
         found = next((p for p in candidates if p.exists() and p.is_file()), None)
         if not found:
-            raise RuntimeError("Deno not found on PATH or default locations.")
+            raise RuntimeError(
+                "Deno not found. Install it: "
+                "https://docs.deno.com/runtime/getting_started/installation/"
+            )
         deno_path = str(found)
         try:
             subprocess.run([deno_path, "--version"], capture_output=True, check=True)

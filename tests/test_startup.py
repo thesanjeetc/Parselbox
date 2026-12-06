@@ -34,6 +34,15 @@ def test_falls_back_to_deno_on_path(monkeypatch, bundled):
         sandbox.cache_dir.cleanup()
 
 
+def test_missing_deno_links_install_guide(monkeypatch, tmp_path):
+    monkeypatch.setattr("parselbox.main.find_deno_bin", None)
+    monkeypatch.setattr("parselbox.main.shutil.which", lambda name: None)
+    monkeypatch.setattr("parselbox.main.Path.home", lambda: tmp_path)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    with pytest.raises(RuntimeError, match="docs.deno.com"):
+        Parselbox()
+
+
 @pytest.mark.parametrize("system", ["Windows", "Linux"])
 def test_deno_environment_preserves_only_required_host_variables(monkeypatch, system):
     monkeypatch.setenv("SystemRoot", r"C:\Windows")
