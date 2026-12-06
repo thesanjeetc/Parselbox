@@ -17,6 +17,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.syntax import Syntax
 
+try:
+    from deno import find_deno_bin
+except ImportError:  # no deno wheel for this platform
+    find_deno_bin = None
+
 from . import view
 from .bridge import Bridge, MCPBridge, Toolkit, TaskContext, _current_task
 from .context import ContextManager
@@ -126,6 +131,11 @@ class Parselbox:
 
     def _check_deno_exists(self):
         candidates = []
+        if find_deno_bin:
+            try:
+                candidates.append(Path(find_deno_bin()))
+            except FileNotFoundError:
+                pass
         bin_name = "deno.exe" if platform.system() == "Windows" else "deno"
         if which := shutil.which("deno"):
             candidates.append(Path(which))

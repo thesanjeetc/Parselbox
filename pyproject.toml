@@ -31,6 +31,7 @@ dependencies = [
     "fastmcp>=3.1.1,<4",
     "click>=8.1",
     "cryptography>=43",
+    "deno>=2.9,<3; sys_platform == 'darwin' or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and (platform_machine == 'AMD64' or platform_machine == 'x86_64'))",
     "httpx>=0.28.1,<1",
     "keyring>=25.6",
     "mcp>=1.26,<2",

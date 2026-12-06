@@ -4,9 +4,34 @@ import sys
 from pathlib import Path
 
 import pytest
+from deno import find_deno_bin
 
 from parselbox import Parselbox
 from parselbox.rpc import RpcClient
+
+
+def test_prefers_bundled_deno():
+    sandbox = Parselbox()
+    try:
+        assert Path(sandbox.deno_path) == Path(find_deno_bin())
+    finally:
+        sandbox.cache_dir.cleanup()
+
+
+def _no_bundled_deno():
+    raise FileNotFoundError
+
+
+@pytest.mark.parametrize("bundled", [None, _no_bundled_deno])
+def test_falls_back_to_deno_on_path(monkeypatch, bundled):
+    on_path = find_deno_bin()
+    monkeypatch.setattr("parselbox.main.find_deno_bin", bundled)
+    monkeypatch.setattr("parselbox.main.shutil.which", lambda name: on_path)
+    sandbox = Parselbox()
+    try:
+        assert sandbox.deno_path == on_path
+    finally:
+        sandbox.cache_dir.cleanup()
 
 
 @pytest.mark.parametrize("system", ["Windows", "Linux"])
