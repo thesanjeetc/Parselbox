@@ -59,7 +59,7 @@ pandoc = require("./pandoc.wasm")         # WASI command binaries become callabl
 
 ## Setting up Parselbox (SDK / CLI)
 
-Requires Deno (`curl -fsSL https://deno.land/install.sh | sh`) and `pip install parselbox`.
+`pip install parselbox` (Deno is installed automatically as a dependency).
 
 **SDK**
 ```python

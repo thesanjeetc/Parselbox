@@ -23,7 +23,7 @@ Two RPC flows: host→sandbox `exec` (run code), sandbox→host `callback` (a na
 
 ## Commands
 
-- `uv sync` — setup (Deno ≥2.x must be installed separately)
+- `uv sync` — setup (installs Deno via the `deno` package)
 - `make test` — coverage + pytest over `tests/` (excludes bench); boots real sandboxes, ~7 min
 - `uv run pytest tests/test_foo.py -q` — run one file; `make bench` — benchmarks
 - `make check` — the CI gate: `deno lint` + `ruff` + `ruff format --check`, then `make test`. CI runs the same lint/format hooks via pre-commit.

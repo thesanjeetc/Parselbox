@@ -95,19 +95,8 @@ Disk-backed workspace — host mounts (`ro`/`rw`), input files at `/files/`, out
 
 ## Quick Start
 
-Parselbox uses [**Deno**](https://deno.com) for the secure sandbox runtime.
-
-**1. Install Deno**
-
-```bash
-# macOS / Linux
-curl -fsSL https://deno.land/install.sh | sh
-
-# Windows (PowerShell)
-irm https://deno.land/install.ps1 | iex
-```
-
-**2. Install Parselbox**
+**No Docker, no VMs, no separate runtime.**<br/>
+Deno comes as a dependency, and Pyodide downloads on first run.
 
 ```bash
 pip install parselbox
