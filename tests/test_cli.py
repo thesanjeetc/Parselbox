@@ -257,6 +257,20 @@ def test_env_invalid_raises(runner, mock_sandbox):
     assert "KEY=VALUE" in result.output
 
 
+def test_warmup_boots_once_and_exits(runner, mock_sandbox):
+    instance = mock_sandbox.return_value
+    instance.connect = AsyncMock(return_value=None)
+    result = runner.invoke(
+        cli, ["--warmup", "--packages", "numpy"], catch_exceptions=False
+    )
+    assert result.exit_code == 0
+    _, kwargs = mock_sandbox.call_args
+    assert kwargs["packages"] == ["numpy"]
+    instance.connect.assert_awaited_once()
+    instance.close.assert_awaited_once()
+    instance.run_mcp.assert_not_called()
+
+
 def test_options_from_environment(runner, mock_sandbox):
     result = runner.invoke(
         cli,

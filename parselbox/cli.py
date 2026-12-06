@@ -67,6 +67,14 @@ async def _run_server(
         await sandbox.close()
 
 
+async def _warmup(opts: dict[str, Any]) -> None:
+    sandbox = Parselbox(**opts)
+    try:
+        await sandbox.connect()
+    finally:
+        await sandbox.close()
+
+
 @click.command(
     context_settings={
         "help_option_names": ["-h", "--help"],
@@ -171,6 +179,12 @@ async def _run_server(
     help="Enable MCP elicitation.",
 )
 @click.option(
+    "--warmup",
+    is_flag=True,
+    default=False,
+    help="Boot once to cache Pyodide, the startup snapshot and --packages, then exit.",
+)
+@click.option(
     "--verbose",
     "-v",
     is_flag=True,
@@ -194,6 +208,7 @@ def cli(
     serve: int | None,
     env: tuple[str, ...],
     elicit: bool,
+    warmup: bool,
     verbose: bool,
 ):
     configure_logger("DEBUG" if verbose else "INFO")
@@ -231,7 +246,10 @@ def cli(
         opts["env"] = env_dict
 
     try:
-        asyncio.run(_run_server(opts, transport, host, port, elicit))
+        if warmup:
+            asyncio.run(_warmup(opts))
+        else:
+            asyncio.run(_run_server(opts, transport, host, port, elicit))
     except KeyboardInterrupt:
         sys.exit(0)
     except Exception:
